@@ -1,0 +1,132 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>MTGD · Commander Deck Builder</title>
+  <meta name="theme-color" content="#1b1f2a">
+  <link rel="manifest" href="manifest.json">
+  <link rel="icon" href="icon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <header>
+    <h1>MTGD <span>Commander deck builder</span></h1>
+    <nav class="tabs">
+      <button data-tab="build" class="active">Build</button>
+      <button data-tab="analyze">Analyze a deck</button>
+      <button data-tab="compare">Compare decks</button>
+    </nav>
+  </header>
+
+  <main>
+    <!-- BUILD -->
+    <div id="tab-build" class="tab">
+      <section class="panel">
+        <label for="commander">Commander</label>
+        <div class="autocomplete">
+          <input id="commander" type="text" placeholder="Start typing, e.g. Atraxa" autocomplete="off">
+          <ul id="suggestions" hidden></ul>
+        </div>
+        <div id="commander-preview"></div>
+
+        <div class="row">
+          <div>
+            <label for="budget">Budget in € (Cardmarket trend, incl. commander)</label>
+            <input id="budget" type="number" min="10" step="5" value="100">
+          </div>
+          <div>
+            <label for="bracket">Bracket</label>
+            <select id="bracket">
+              <option value="1">1 · Exhibition (no Game Changers)</option>
+              <option value="2" selected>2 · Core (precon level, no Game Changers)</option>
+              <option value="3">3 · Upgraded (up to 3 Game Changers)</option>
+              <option value="4">4 · High-Power (up to 6 Game Changers)</option>
+              <option value="5">5 · Unlimited</option>
+            </select>
+          </div>
+          <div>
+            <label for="source">Learn from</label>
+            <select id="source">
+              <option value="">All EDHREC decks</option>
+              <option value="budget">EDHREC budget decks</option>
+            </select>
+          </div>
+        </div>
+
+        <details>
+          <summary>Advanced (recommended values are pre-filled)</summary>
+          <div class="row">
+            <div><label for="lands">Lands</label><input id="lands" type="number" min="28" max="42" value="36"></div>
+            <div><label for="ramp">Ramp</label><input id="ramp" type="number" min="0" max="20" value="10"></div>
+            <div><label for="draw">Card draw</label><input id="draw" type="number" min="0" max="20" value="10"></div>
+            <div><label for="removal">Removal</label><input id="removal" type="number" min="0" max="20" value="8"></div>
+            <div><label for="wipes">Board wipes</label><input id="wipes" type="number" min="0" max="8" value="3"></div>
+          </div>
+          <label><input id="combos" type="checkbox" checked> Look up combos (Commander Spellbook)</label>
+          <label for="proxy">CORS proxy (only if a data source is blocked, see README)</label>
+          <input id="proxy" type="text" placeholder="https://your-worker.workers.dev/?url=">
+        </details>
+
+        <button id="build" disabled>Build deck</button>
+        <div class="status" id="status" aria-live="polite"></div>
+      </section>
+
+      <section class="panel" id="result" hidden>
+        <div class="summary" id="summary"></div>
+        <div class="actions">
+          <button id="copy">Copy decklist</button>
+          <button id="cheapest" class="secondary">Find cheapest printings</button>
+          <button id="to-analyze" class="secondary">Analyze this deck</button>
+          <button id="to-compare" class="secondary">Compare with another deck</button>
+        </div>
+        <p class="hint">Paste the copied list into a Cardmarket Wants list, Moxfield or Archidekt to buy or edit it.</p>
+        <div id="combo-box"></div>
+        <div id="deck"></div>
+        <h3>Best cards left out</h3>
+        <div id="bench"></div>
+      </section>
+    </div>
+
+    <!-- ANALYZE -->
+    <div id="tab-analyze" class="tab" hidden>
+      <section class="panel">
+        <label for="an-input">Deck link (Moxfield, Archidekt, Deckstats, TappedOut) or pasted decklist</label>
+        <textarea id="an-input" rows="8" placeholder="https://www.moxfield.com/decks/...&#10;or&#10;Commander&#10;1 Atraxa, Praetors' Voice&#10;Deck&#10;1 Sol Ring&#10;..."></textarea>
+        <button id="an-go">Analyze</button>
+        <div class="status" id="an-status" aria-live="polite"></div>
+      </section>
+      <section class="panel" id="an-result" hidden></section>
+    </div>
+
+    <!-- COMPARE -->
+    <div id="tab-compare" class="tab" hidden>
+      <section class="panel">
+        <div class="row two">
+          <div>
+            <label for="cmp-a">Deck A (link or list)</label>
+            <textarea id="cmp-a" rows="7"></textarea>
+          </div>
+          <div>
+            <label for="cmp-b">Deck B (link or list)</label>
+            <textarea id="cmp-b" rows="7"></textarea>
+          </div>
+        </div>
+        <button id="cmp-go">Compare</button>
+        <div class="status" id="cmp-status" aria-live="polite"></div>
+        <p class="hint">Win chances are an estimate from each deck's bracket, speed, interaction, card draw, tutors and combos. They are not from simulated games.</p>
+      </section>
+      <section class="panel" id="cmp-result" hidden></section>
+    </div>
+  </main>
+
+  <img id="card-hover" hidden alt="">
+
+  <footer>
+    Data: <a href="https://edhrec.com">EDHREC</a> · <a href="https://scryfall.com">Scryfall</a> (€ = Cardmarket trend) ·
+    <a href="https://commanderspellbook.com">Commander Spellbook</a>. Unofficial fan tool, not affiliated with Wizards of the Coast.
+  </footer>
+
+  <script type="module" src="js/app.js"></script>
+</body>
+</html>

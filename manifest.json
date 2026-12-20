@@ -1,0 +1,12 @@
+{
+  "name": "MTGD Commander Deck Builder",
+  "short_name": "MTGD",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#12151c",
+  "theme_color": "#1b1f2a",
+  "icons": [
+    { "src": "icon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any maskable" }
+  ]
+}
