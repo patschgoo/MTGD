@@ -24,9 +24,14 @@ async function fetchJson(url, options = {}, { allowProxy = true } = {}) {
   try {
     res = await fetch(url, options);
   } catch (err) {
+    const host = new URL(url).host;
     if (!allowProxy || !proxyPrefix) {
-      throw new Error(`Could not reach ${new URL(url).host} (network or CORS block). ` +
-        'If this keeps happening, set a CORS proxy under Advanced.');
+      const e = new Error(host === new URL(SPELLBOOK).host
+        ? 'Commander Spellbook only answers its own website (and localhost), so from this page it needs the free ' +
+          'CORS proxy: see Advanced → CORS proxy and the README.'
+        : `Could not reach ${host} (network or CORS block). If this keeps happening, set a CORS proxy under Advanced.`);
+      e.cors = true;
+      throw e;
     }
     res = await fetch(proxyPrefix + encodeURIComponent(url), options);
   }
@@ -58,15 +63,19 @@ export async function getCardsByName(names, onProgress) {
   for (let i = 0; i < names.length; i += 75) {
     const chunk = names.slice(i, i + 75);
     await scryfallThrottle();
+    // Scryfall does not match "Front // Back" names here, so ask for the front face.
     const data = await fetchJson(`${SCRYFALL}/cards/collection`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ identifiers: chunk.map(name => ({ name })) }),
+      body: JSON.stringify({ identifiers: chunk.map(name => ({ name: name.split(' // ')[0] })) }),
     });
     for (const c of data.data) {
       out.set(c.name, c);
-      // EDHREC names double-faced cards by their front face only.
+      // EDHREC names double-faced cards by their front face only; deck sites use the full name.
       if (c.name.includes(' // ')) out.set(c.name.split(' // ')[0], c);
+    }
+    for (const name of chunk) {
+      if (!out.has(name) && out.has(name.split(' // ')[0])) out.set(name, out.get(name.split(' // ')[0]));
     }
     onProgress?.(Math.min(i + 75, names.length), names.length);
   }
@@ -161,6 +170,23 @@ export async function deckFromText(text) {
     headers: { 'Content-Type': 'text/plain' },
     body: text,
   });
+}
+
+// Official Commander bracket names.
+export const BRACKET_NAMES = { 1: 'Exhibition', 2: 'Core', 3: 'Upgraded', 4: 'Optimized', 5: 'cEDH' };
+// Spellbook tag -> lowest official bracket it implies.
+export const TAG_NUM = { E: 1, C: 2, O: 3, P: 3, S: 4, R: 5 };
+
+// Spellbook's estimator only looks at combos, so also apply the Game Changer rule
+// (1-3 -> at least 3, 4+ -> at least 4). Bracket 1 (theme decks) can't be told from a list,
+// so the lowest answer is 2.
+export function combinedBracket(tag, gameChangers) {
+  if (tag === 'B') return { n: '—', name: 'Contains a banned card', tag };
+  const fromGc = gameChangers >= 4 ? 4 : gameChangers >= 1 ? 3 : 0;
+  const fromCombos = TAG_NUM[tag] ?? 0;
+  const n = Math.max(fromGc, fromCombos, 2);
+  const why = fromCombos > 2 && fromCombos >= fromGc ? 'combos' : fromGc ? `${gameChangers} Game Changer${gameChangers > 1 ? 's' : ''}` : 'no Game Changers or combos';
+  return { n, name: BRACKET_NAMES[n], tag, why, combosChecked: tag != null };
 }
 
 // Bracket tags used by Commander Spellbook's estimator.

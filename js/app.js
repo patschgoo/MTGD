@@ -1,6 +1,6 @@
 import {
   setProxy, searchCommanders, getCardsByName, getCheapestPrinting, getEdhrecCommander,
-  findCombos, estimateBracket, eurPrice, pick, BRACKET_TAGS,
+  findCombos, estimateBracket, eurPrice, pick, combinedBracket, TAG_NUM,
 } from './api.js';
 import { parseEdhrec, prepareCandidates, buildDeck, swapIn, groupOf } from './builder.js';
 import { loadDeck, analyzeDeck, matchup, comboCards, comboResults } from './analyze.js';
@@ -206,7 +206,8 @@ async function loadCombos() {
     if (lowBracket && included.some(v => comboCards(v).length <= 2)) {
       html += '<p class="over">This deck has a two-card combo. Brackets 1–3 ask you not to run those, so consider swapping one piece out.</p>';
     }
-    const addable = almost.map(v => {
+    const maxBracket = +$('bracket').value;
+    const addable = almost.filter(v => (TAG_NUM[pick(v, 'bracketTag')] ?? 0) <= maxBracket).map(v => {
       const missing = comboCards(v).filter(n => !inDeck.has(n));
       const cand = missing.length === 1 ? byName.get(missing[0]) : null;
       return cand ? { v, cand } : null;
@@ -232,15 +233,16 @@ function renderResultKeepCombos() {
 let bracketSeq = 0;
 async function loadBracket() {
   const seq = ++bracketSeq;
+  const gcs = [...state.result.deck].filter(c => c.gameChanger).length;
+  let tag;
   try {
     const res = await estimateBracket([state.commander.name], deckNames());
-    if (seq !== bracketSeq) return;
-    const tag = pick(res, 'bracketTag', 'bracket_tag');
-    const b = BRACKET_TAGS[tag];
-    if ($('bracket-est')) $('bracket-est').textContent = b ? `${b.n} ${b.name}` : '?';
-  } catch {
-    if ($('bracket-est')) $('bracket-est').textContent = '?';
-  }
+    tag = pick(res, 'bracketTag', 'bracket_tag');
+  } catch {}
+  if (seq !== bracketSeq || !$('bracket-est')) return;
+  const b = combinedBracket(tag, gcs);
+  $('bracket-est').textContent = `${b.n} ${b.name}`;
+  $('bracket-est').title = b.combosChecked ? `From ${b.why}` : `From ${b.why} only (combos not checked)`;
 }
 
 function deckText() {
@@ -304,12 +306,12 @@ $('an-go').addEventListener('click', async () => {
 
 function renderAnalysis(s) {
   const cmd = s.cmdCards[0];
-  const b = s.bracket?.tag ? `${s.bracket.n} ${s.bracket.name}` : '?';
+  const b = s.bracket ? `${s.bracket.n} ${s.bracket.name}` : '?';
   const maxCurve = Math.max(1, ...s.curve);
   let html = `<div class="summary">
     ${s.cmdCards.map(c => `<img src="${esc(img(c))}" alt="">`).join('')}
     <div class="stat"><b>${eur(s.price)}</b><span>Cardmarket trend total</span></div>
-    <div class="stat"><b>${b}</b><span>Estimated bracket</span></div>
+    <div class="stat"><b>${b}</b><span>Estimated bracket${s.bracket?.why ? ` (${esc(s.bracket.why)}${s.bracket.combosChecked ? '' : ', combos not checked'})` : ''}</span></div>
     <div class="stat"><b>${s.power}</b><span>Strength (0–100, rough)</span></div>
     <div class="stat"><b>${s.avgCmc.toFixed(2)}</b><span>Avg. mana value</span></div>
   </div>
@@ -334,7 +336,7 @@ function renderAnalysis(s) {
   }
   if (s.cuts.length) {
     html += `<h3>Cards few others play (cut candidates)</h3><table>` + s.cuts.map(e => `<tr><td>${cardLink(e.card, e.name)}</td>
-      <td class="num">${pct(e.rate)} of decks</td><td class="price">${eur(eurPrice(e.card))}</td></tr>`).join('') + '</table>';
+      <td class="num">${e.rate ? pct(e.rate) + ' of decks' : 'not in EDHREC\'s lists'}</td><td class="price">${eur(eurPrice(e.card))}</td></tr>`).join('') + '</table>';
   }
   if (s.edh?.error) html += `<p class="hint">EDHREC data unavailable: ${esc(s.edh.error)}</p>`;
   const inc = s.combos.included, almost = s.combos.almostIncluded;
@@ -366,7 +368,7 @@ function renderCompare(a, b) {
     const win = va === vb ? '' : ((va > vb) === (better === 'high') ? 'a' : 'b');
     return `<div>${label}</div><div class="${win === 'a' ? 'under' : ''}">${va}</div><div class="${win === 'b' ? 'under' : ''}">${vb}</div>`;
   };
-  const br = s => s.bracket?.tag ? `${s.bracket.n} ${s.bracket.name}` : '?';
+  const br = s => s.bracket ? `${s.bracket.n} ${s.bracket.name}` : '?';
   let html = `<h3>${esc(name(a))} vs ${esc(name(b))}</h3>
     <div>Deck A wins head-to-head about <b>${pct(m.headToHead)}</b> of the time (estimate)</div>
     <div class="meter"><div style="width:${pct(m.headToHead)}"></div></div>

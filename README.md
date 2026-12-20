@@ -58,9 +58,27 @@ compare, not as a prediction.
 
 ## If a data source is blocked (CORS)
 
-Browsers only allow these calls if the site permits it. Scryfall does. If EDHREC or Commander
-Spellbook ever refuse, deploy `worker/cors-proxy.js` as a free Cloudflare Worker and paste
-`https://<your-worker>.workers.dev/?url=` into **Advanced → CORS proxy**.
+Browsers only allow these calls if the site permits it. Scryfall and EDHREC do (tested
+December 2026). **Commander Spellbook does not**: it only answers its own website and
+`localhost`. So on GitHub Pages, without a proxy:
+
+* building decks, prices, EDHREC stats and pasted decklists work;
+* deck **links** (Moxfield, Archidekt, …), combo lookup and Spellbook's combo-based bracket
+  check don't. The bracket is then estimated from Game Changers only.
+
+To turn those on (free, about 2 minutes):
+
+1. Sign in at [dash.cloudflare.com](https://dash.cloudflare.com) → **Workers & Pages** → **Create** → **Hello World** worker → **Deploy**.
+2. **Edit code**, replace everything with `worker/cors-proxy.js`, **Deploy**.
+3. In the app, open **Advanced** and paste `https://<your-worker>.<you>.workers.dev/?url=` into **CORS proxy**.
+
+Running it locally (`python3 -m http.server`, then http://localhost:8000) also works without a proxy.
+
+## Bracket estimate
+
+Commander Spellbook's estimator only looks at combos, so the app also applies the Game
+Changer rule (1–3 → at least bracket 3, 4+ → at least 4) and shows the higher of the two.
+Bracket 1 (theme decks) can't be told from a list, so the lowest answer is 2.
 
 Unofficial fan content, not affiliated with Wizards of the Coast, EDHREC, Scryfall,
 Cardmarket or Commander Spellbook.

@@ -1,7 +1,7 @@
 // Analyse an existing deck (from a link or pasted list) and compare two decks.
 import {
   getCardsByName, getEdhrecCommander, edhrecSlug, estimateBracket, findCombos,
-  deckFromUrl, eurPrice, pick, BRACKET_TAGS,
+  deckFromUrl, eurPrice, pick, combinedBracket,
 } from './api.js';
 import { detectRoles, parseEdhrec, groupOf } from './builder.js';
 
@@ -34,7 +34,15 @@ export function parseDeckText(text) {
 export async function loadDeck(input) {
   input = input.trim();
   if (/^https?:\/\//i.test(input)) {
-    const d = await deckFromUrl(input);
+    let d;
+    try { d = await deckFromUrl(input); }
+    catch (e) {
+      if (e.cors) throw new Error('Deck links are read through Commander Spellbook, which this page can only reach with the ' +
+        'CORS proxy (Advanced → CORS proxy). Without it, paste the decklist as text instead ' +
+        '(Moxfield: More → Export → Copy plain text; Archidekt: Export).');
+      if (e.status === 400) throw new Error('That deck could not be read. Check that the link is public, or paste the list as text.');
+      throw e;
+    }
     return { main: d.main || [], commanders: d.commanders || [] };
   }
   return parseDeckText(input);
@@ -117,13 +125,13 @@ export async function analyzeDeck(deckIn, onStatus = () => {}) {
       findCombos(cmdNames, mainNames).catch(e => ({ error: e.message })),
     ]);
     const tag = pick(b, 'bracketTag', 'bracket_tag');
-    bracket = tag ? { tag, ...BRACKET_TAGS[tag] } : { error: b.error || 'no estimate' };
+    bracket = { ...combinedBracket(tag, gameChangers.length), error: tag ? undefined : b.error };
     combos = {
       included: pick(f, 'included') || [],
       almostIncluded: pick(f, 'almostIncluded', 'almost_included') || [],
       error: f.error,
     };
-  } catch (e) { bracket = { error: e.message }; }
+  } catch (e) { bracket = { ...combinedBracket(undefined, gameChangers.length), error: e.message }; }
 
   const stats = {
     deck, cards, cmdCards, entries, count, lands, price, roles, curve,
@@ -134,11 +142,11 @@ export async function analyzeDeck(deckIn, onStatus = () => {}) {
   return stats;
 }
 
-const BRACKET_BASE = { E: 10, C: 25, O: 33, P: 45, S: 65, R: 85 };
+const BRACKET_BASE = { 1: 10, 2: 25, 3: 45, 4: 65, 5: 85 };
 
 // A rough 0–100 strength rating. It is a heuristic, not a game simulation.
 export function powerScore(s) {
-  const base = BRACKET_BASE[s.bracket?.tag] ?? (25 + 6 * Math.min(s.gameChangers.length, 6));
+  const base = BRACKET_BASE[s.bracket?.n] ?? (25 + 6 * Math.min(s.gameChangers.length, 6));
   const speed = s.roles.ramp * 0.9 + Math.max(0, 3.3 - s.avgCmc) * 7;
   const interaction = (s.roles.removal + s.roles.wipes) * 0.7;
   const cards = s.roles.draw * 0.5 + s.roles.tutors * 1.2;
@@ -162,6 +170,7 @@ function tips(s) {
   if (s.avgCmc > 3.6) t.push(`Average mana value is ${s.avgCmc.toFixed(2)}, which is slow. Swap some 5+ drops for cheaper cards.`);
   if (s.offColor.length) t.push(`Outside the commander's colors: ${s.offColor.join(', ')}.`);
   if (s.missing.length) t.push(`Not recognised: ${s.missing.join(', ')}.`);
+  if (s.combos.error) t.push(`Combos were not checked: ${s.combos.error}`);
   if (s.combos.almostIncluded.length) t.push(`${s.combos.almostIncluded.length} combos are one card away (see below).`);
   return t;
 }

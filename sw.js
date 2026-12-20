@@ -1,5 +1,5 @@
 // Caches the app shell so it opens fast and installs as an app. Card data always comes live.
-const CACHE = 'mtgd-v1';
+const CACHE = 'mtgd-v2';
 const SHELL = ['./', 'index.html', 'style.css', 'js/app.js', 'js/api.js', 'js/builder.js', 'js/analyze.js', 'manifest.json', 'icon.svg'];
 self.addEventListener('install', e => e.waitUntil(caches.open(CACHE).then(c => c.addAll(SHELL)).then(() => self.skipWaiting())));
 self.addEventListener('activate', e => e.waitUntil(
